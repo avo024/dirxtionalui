@@ -83,7 +83,7 @@ describe("TwoStepSetup", () => {
     const radios = host.querySelectorAll('[role="radio"]');
     expect(radios[0].getAttribute("aria-checked")).toBe("true");
     expect(radios[1].getAttribute("aria-checked")).toBe("false");
-    await act(async () => { byText("Use text messages").click(); });
+    await act(async () => { byText("Continue with text messages").click(); });
     await flush();
     expect(m.updateMFAPreference).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledWith("SMS");

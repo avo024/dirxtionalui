@@ -19,7 +19,6 @@ type Method = "SMS" | "TOTP";
 
 interface TwoStepSetupProps {
   onDone: (method: Method) => void;
-  onSkip?: () => void;
   variant: "onboarding" | "settings";
 }
 
@@ -44,7 +43,7 @@ function groupSecret(secret: string) {
   return secret.replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim();
 }
 
-export function TwoStepSetup({ onDone, onSkip, variant }: TwoStepSetupProps) {
+export function TwoStepSetup({ onDone, variant }: TwoStepSetupProps) {
   const [current, setCurrent] = useState<Method | null>(null);
   const [choice, setChoice] = useState<Method>("SMS");
   const [phase, setPhase] = useState<"choose" | "totp">("choose");
@@ -221,13 +220,8 @@ export function TwoStepSetup({ onDone, onSkip, variant }: TwoStepSetupProps) {
           <div className="flex flex-col gap-2">
             <Button type="button" size="lg" className="au-cta" onClick={confirmChoice} disabled={busy || !current}>
               {busy ? <Icon name="spinner" className="mr-2 animate-spin" /> : null}
-              {choice === "SMS" ? (variant === "onboarding" ? "Use text messages" : "Use text message") : "Set up authenticator app"}
+              {choice === "SMS" ? (variant === "onboarding" ? "Continue with text messages" : "Use text message") : "Set up authenticator app"}
             </Button>
-            {variant === "onboarding" && (
-              <Button type="button" variant="ghost" onClick={() => (onSkip ? onSkip() : onDone("SMS"))} disabled={busy}>
-                Keep text messages
-              </Button>
-            )}
           </div>
         </>
       )}
