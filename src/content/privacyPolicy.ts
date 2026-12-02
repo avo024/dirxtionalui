@@ -162,7 +162,7 @@ We apply administrative, physical, and technical safeguards per the HIPAA Securi
 - **TLS 1.3** encryption in transit at the edge; TLS 1.2 minimum from edge to origin servers; HSTS enforced.
 - **AES-256** encryption at rest (AWS-managed KMS keys, Amazon S3 server-side encryption, Amazon RDS encryption, EBS volume encryption).
 - **Role-based access control** with least-privilege principles, scoped per clinic.
-- **Multi-factor authentication (MFA)** required for all internal administrators and clinic users (TOTP via authenticator app).
+- **Multi-factor authentication (MFA)** required for all internal administrators and clinic users (one-time code by text message or authenticator app).
 - **Audit logging** of all PHI access, daily exported to tamper-evident storage.
 - **Web Application Firewall** (AWS WAF) with rate limiting, SQL injection protection, and Layer 7 DDoS rules.
 - **Origin lockdown** — the platform's origin servers are reachable only from Amazon CloudFront edge IPs; direct public internet access to origin is blocked.
