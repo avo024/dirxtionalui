@@ -5,6 +5,11 @@ import {
   signOut,
   signIn,
   signUp,
+  confirmSignIn,
+  setUpTOTP,
+  verifyTOTPSetup,
+  updateMFAPreference,
+  fetchMFAPreference,
   type SignUpInput,
 } from "aws-amplify/auth";
 import { broadcastSignOut, type SignOutReason } from "@/lib/idleTimeout";
@@ -96,5 +101,15 @@ export async function cognitoSignOut(
   await signOut({ global: true });
 }
 
-export { signIn, signUp, fetchAuthSession, getCurrentUser };
+export {
+  signIn,
+  signUp,
+  fetchAuthSession,
+  getCurrentUser,
+  confirmSignIn,
+  setUpTOTP,
+  verifyTOTPSetup,
+  updateMFAPreference,
+  fetchMFAPreference,
+};
 export type { SignUpInput };
