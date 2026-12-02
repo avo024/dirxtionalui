@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { ListRowsSkeleton, TodayStripSkeleton } from "@/components/patterns/Skeletons";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "@/components/ui/icon";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -35,16 +35,40 @@ export default function ClinicDashboard() {
   const { runTour } = useTour();
   const { hasUnread: supportUnread, bump: bumpSupport } = useSupportUnread();
 
-  // First-login product tour: fire the Overview walkthrough once, after the
-  // dashboard has loaded (so the highlighted action block exists). localStorage
-  // only — no backend. Clear dx_tour_overview_seen to replay on next visit.
+  // First-login product tour: fire the Overview walkthrough once PER USER, after
+  // the dashboard has loaded (so the highlighted action block exists).
+  // - The "seen" flag is keyed by the user's email, so a second person on a
+  //   shared front-desk browser still gets their own tour.
+  // - The flag is written only when the tour actually starts. (It used to be
+  //   written first; any re-render in the 600 ms before start cancelled the
+  //   timer and the tour was lost for good.)
+  // - It waits for first-login dialogs (consent, settings) to close, so the
+  //   tour never opens underneath a modal.
+  const runTourRef = useRef(runTour);
+  runTourRef.current = runTour;
+  const tourUserKey = user?.email ? `${OVERVIEW_SEEN_KEY}:${user.email.toLowerCase()}` : null;
   useEffect(() => {
-    if (loading) return;
-    if (localStorage.getItem(OVERVIEW_SEEN_KEY) === "1") return;
-    localStorage.setItem(OVERVIEW_SEEN_KEY, "1");
-    const t = window.setTimeout(() => runTour("overview"), 600);
-    return () => window.clearTimeout(t);
-  }, [loading, runTour]);
+    if (loading || !tourUserKey) return;
+    try {
+      if (localStorage.getItem(tourUserKey) === "1") return;
+    } catch {
+      return;
+    }
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (tries > 240) return window.clearInterval(timer); // give up after ~2 min
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      window.clearInterval(timer);
+      try {
+        localStorage.setItem(tourUserKey, "1");
+      } catch {
+        /* tour still runs; it may show again next visit */
+      }
+      runTourRef.current("overview");
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [loading, tourUserKey]);
 
   const [openTaskCount, setOpenTaskCount] = useState(0);
   useEffect(() => {
