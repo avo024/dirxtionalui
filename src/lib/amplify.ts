@@ -35,7 +35,7 @@ Amplify.configure({
       loginWith: {
         oauth: {
           domain: cognitoDomain,
-          scopes: ["openid", "email", "profile"],
+          scopes: ["openid", "email", "profile", "aws.cognito.signin.user.admin"],
           redirectSignIn: [`${origin}/callback`],
           redirectSignOut: [`${origin}/`],
           responseType: "code",

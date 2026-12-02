@@ -1,5 +1,16 @@
 // Demo stand-in for @/lib/cognito: always signed in as Rosa Kelly.
-import { fetchAuthSession, getCurrentUser, signIn, signUp, type SignUpInput } from "./amplify-auth.mock";
+import {
+  fetchAuthSession,
+  getCurrentUser,
+  signIn,
+  signUp,
+  confirmSignIn,
+  setUpTOTP,
+  verifyTOTPSetup,
+  updateMFAPreference,
+  fetchMFAPreference,
+  type SignUpInput,
+} from "./amplify-auth.mock";
 
 export type IdTokenClaims = {
   sub?: string;
@@ -51,5 +62,15 @@ export async function cognitoSignOut() {
   window.location.reload();
 }
 
-export { signIn, signUp, fetchAuthSession, getCurrentUser };
+export {
+  signIn,
+  signUp,
+  fetchAuthSession,
+  getCurrentUser,
+  confirmSignIn,
+  setUpTOTP,
+  verifyTOTPSetup,
+  updateMFAPreference,
+  fetchMFAPreference,
+};
 export type { SignUpInput };

@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icon } from "@/components/ui/icon";
-import { signUp, signIn } from "@/lib/cognito";
+import { signUp, signIn, confirmSignIn } from "@/lib/cognito";
+import { TwoStepSetup } from "@/components/auth/TwoStepSetup";
+import { classifyCognitoError, nextInviteStep } from "@/lib/signInSteps";
 import { toast } from "@/hooks/use-toast";
 import { AsYouType, parsePhoneNumberFromString } from "libphonenumber-js";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,6 +30,9 @@ interface PolicyVersions {
 
 
 const NPI = /^\d{10}$/;
+
+type InviteStep = "form" | "code" | "setup";
+const RESEND_SECONDS = 30;
 
 const FIELD_ORDER = [
   "email",
@@ -102,6 +107,19 @@ export default function AcceptInvite() {
   const [policyVersions, setPolicyVersions] = useState<PolicyVersions | null>(null);
   const [tosAccepted, setTosAccepted] = useState(false);
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
+
+  const [step, setStep] = useState<InviteStep>("form");
+  const [codeKind, setCodeKind] = useState<"sms" | "totp">("sms");
+  const [smsCode, setSmsCode] = useState("");
+  const [codeErrors, setCodeErrors] = useState<Record<string, string>>({});
+  const [verifying, setVerifying] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   const policy = useMemo(() => checkPasswordPolicy(password), [password]);
 
@@ -217,7 +235,7 @@ export default function AcceptInvite() {
 
       // Pre-SignUp Lambda auto-confirms; sign in immediately.
       try {
-        await signIn({
+        const result = await signIn({
           username: email.trim(),
           password,
         });
@@ -231,12 +249,22 @@ export default function AcceptInvite() {
             privacy_version: policyVersions.privacy_version,
           })
         );
-        navigate("/", { replace: true });
+        const next = nextInviteStep(result);
+        if (next === "done") {
+          setPassword("");
+          setConfirmPassword("");
+          navigate("/", { replace: true });
+        } else if (next === "sms" || next === "totp") {
+          setCodeKind(next);
+          setCooldown(next === "sms" ? RESEND_SECONDS : 0);
+          setStep("code");
+        } else {
+          throw new Error("Unexpected sign-in step");
+        }
       } catch (signInErr) {
-        console.error("Auto sign-in failed after signup", signInErr);
+        console.error("Auto sign-in failed after signup", (signInErr as { name?: string })?.name);
         toast({
-          title: "Account created",
-          description: "Please log in to continue.",
+          title: "Account created — please log in to continue",
         });
         navigate("/login", { replace: true });
       }
@@ -261,6 +289,68 @@ export default function AcceptInvite() {
     }
   };
 
+  const phoneLast4 = (toE164US(phone) ?? "").slice(-4);
+
+  const handleVerify = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!/^\d{6}$/.test(smsCode)) {
+      const next = { smsCode: "Enter the 6-digit code." };
+      setCodeErrors(next);
+      focusFirstError(next, ["smsCode"]);
+      return;
+    }
+    setCodeErrors({});
+    setVerifying(true);
+    try {
+      const result = await confirmSignIn({ challengeResponse: smsCode });
+      if (result?.isSignedIn === true) {
+        setPassword("");
+        setConfirmPassword("");
+        setSmsCode("");
+        if (codeKind === "totp") navigate("/", { replace: true });
+        else setStep("setup");
+      } else {
+        throw new Error("Unexpected sign-in step");
+      }
+    } catch (err) {
+      const kind = classifyCognitoError(err);
+      const message =
+        kind === "mismatch"
+          ? codeKind === "totp"
+            ? "That code didn't match. Type the newest code from your authenticator app."
+            : "That code didn't match. Type the newest code we texted you."
+          : kind === "rate"
+            ? "Too many attempts. Wait a minute and try again."
+            : kind === "expired"
+              ? "That code expired. Tap 'Send a new code'."
+              : "Something went wrong. Try again.";
+      const next = { smsCode: message };
+      setCodeErrors(next);
+      focusFirstError(next, ["smsCode"]);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (cooldown > 0) return;
+    setCooldown(RESEND_SECONDS);
+    setCodeErrors({});
+    try {
+      await signIn({ username: email.trim(), password });
+    } catch (err) {
+      const kind = classifyCognitoError(err);
+      const next = {
+        smsCode:
+          kind === "rate"
+            ? "Too many attempts. Wait a minute and try again."
+            : "We couldn't send a new code. Try again in a moment.",
+      };
+      setCodeErrors(next);
+      focusFirstError(next, ["smsCode"]);
+    }
+  };
+
   return (
     <AuthShell top>
             {state === "loading" && (
@@ -270,7 +360,71 @@ export default function AcceptInvite() {
               </div>
             )}
 
-            {state === "valid" && (
+            {state === "valid" && step === "code" && (
+              <form onSubmit={handleVerify} className="space-y-5" noValidate>
+                <div>
+                  <h1 className="au-h" data-sm="">
+                    {codeKind === "totp"
+                      ? "Enter the 6-digit code from your authenticator app"
+                      : "Enter the code we texted you"}
+                  </h1>
+                  {codeKind === "sms" && (
+                    <p className="au-lede">
+                      We sent a 6-digit code to the number ending in {phoneLast4}.
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="invite-sms-code">6-digit code</Label>
+                  <Input
+                    id="invite-sms-code"
+                    data-field="smsCode"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={smsCode}
+                    onChange={(e) => setSmsCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    aria-invalid={!!codeErrors.smsCode}
+                  />
+                  {codeErrors.smsCode && (
+                    <p className="text-xs text-destructive">{codeErrors.smsCode}</p>
+                  )}
+                </div>
+                <FormErrorSummary errors={codeErrors} labels={{ smsCode: "Code" }} order={["smsCode"]} />
+                <Button type="submit" className="au-cta" size="lg" disabled={verifying}>
+                  {verifying ? (
+                    <>
+                      <Icon name="spinner" className="mr-2 animate-spin" />
+                      Verifying…
+                    </>
+                  ) : (
+                    "Verify and continue"
+                  )}
+                </Button>
+                {codeKind === "sms" && (
+                  <p className="text-sm text-muted-foreground text-center">
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={cooldown > 0}
+                      className="au-link disabled:opacity-60"
+                    >
+                      {cooldown > 0 ? `Send a new code (${cooldown}s)` : "Send a new code"}
+                    </button>
+                  </p>
+                )}
+              </form>
+            )}
+
+            {state === "valid" && step === "setup" && (
+              <TwoStepSetup
+                variant="onboarding"
+                onDone={() => navigate("/", { replace: true })}
+                onSkip={() => navigate("/", { replace: true })}
+              />
+            )}
+
+            {state === "valid" && step === "form" && (
               <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                 <div>
                   <h1 className="au-h" data-sm="">

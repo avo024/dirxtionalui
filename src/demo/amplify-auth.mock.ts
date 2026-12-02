@@ -14,4 +14,19 @@ export async function signIn() {
 export async function signUp() {
   return { isSignUpComplete: true };
 }
+export async function confirmSignIn() {
+  return { isSignedIn: true, nextStep: { signInStep: "DONE" } };
+}
+export async function setUpTOTP() {
+  return {
+    sharedSecret: "DEMODEMODEMODEMO",
+    getSetupUri: () =>
+      new URL("otpauth://totp/Dirxctional:demo?secret=DEMODEMODEMODEMO&issuer=Dirxctional"),
+  };
+}
+export async function verifyTOTPSetup() {}
+export async function updateMFAPreference() {}
+export async function fetchMFAPreference() {
+  return { enabled: ["SMS"], preferred: "SMS" };
+}
 export type SignUpInput = Record<string, unknown>;

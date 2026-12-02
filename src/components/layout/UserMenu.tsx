@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
 import { useAdminProfile } from "@/hooks/useAdminProfile";
 import { EditProfileModal } from "@/components/EditProfileModal";
+import { TwoStepSignInModal } from "@/components/TwoStepSignInModal";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,7 @@ export function UserMenu() {
   const { data: clinicProfile } = useProfile();
   const { data: adminProfile } = useAdminProfile();
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [twoStepOpen, setTwoStepOpen] = useState(false);
 
   if (!user) return null;
 
@@ -104,9 +106,16 @@ export function UserMenu() {
                 <Icon name="user-cog" className="mr-2" />
                 Edit Profile
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
             </>
           )}
+          <DropdownMenuItem
+            onClick={() => setTwoStepOpen(true)}
+            className="cursor-pointer"
+          >
+            <Icon name="shield" className="mr-2" />
+            Two-step sign-in
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => logout()}
             className="cursor-pointer"
@@ -116,6 +125,8 @@ export function UserMenu() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <TwoStepSignInModal open={twoStepOpen} onOpenChange={setTwoStepOpen} />
 
       {isClinicUser && (
         <EditProfileModal open={editProfileOpen} onOpenChange={setEditProfileOpen} />
