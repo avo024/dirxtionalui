@@ -420,7 +420,6 @@ export default function AcceptInvite() {
               <TwoStepSetup
                 variant="onboarding"
                 onDone={() => navigate("/", { replace: true })}
-                onSkip={() => navigate("/", { replace: true })}
               />
             )}
 
